@@ -1,0 +1,306 @@
+{
+  "entities": {
+    "PortalSettings": {
+      "title": "PortalSettings",
+      "description": "Global branding, admin profile, and navigation hub link configuration for MomDadPintar Grows Digital.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "tagline": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "creatorCredit": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "welcomeGreeting": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "adminName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "adminBio": { "type": "string", "minLength": 0, "maxLength": 400 },
+        "whatsappUrl": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "communityUrl": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "elearningUrl": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "coverAssetsUrl": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "affiliateUrl": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "liveGuideUrl": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "storeTemplateUrl": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "customCategories": { "type": "array" },
+        "customAccessTypes": { "type": "array" },
+        "seeded": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "brandName",
+        "tagline",
+        "creatorCredit",
+        "welcomeGreeting",
+        "adminName",
+        "adminBio",
+        "whatsappUrl",
+        "communityUrl",
+        "elearningUrl",
+        "coverAssetsUrl",
+        "affiliateUrl",
+        "liveGuideUrl",
+        "storeTemplateUrl",
+        "seeded",
+        "updatedAt"
+      ]
+    },
+    "AdminConfig": {
+      "title": "AdminConfig",
+      "description": "Stores the secret Admin Dashboard access code (default AZZA123).",
+      "type": "object",
+      "properties": {
+        "adminCode": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[A-Z0-9_\\-]+$" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminCode", "updatedBy", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Delegated admin user reference unlocked via admin access code or primary admin.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 3, "maxLength": 150 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "addedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "accessCode": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[A-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "addedBy", "accessCode", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Member profile with verification state, role, and total app opens.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "minLength": 0, "maxLength": 150 },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 30 },
+        "bio": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "photoUrl": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "isVerified": { "type": "boolean" },
+        "verifiedCode": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "totalOpens": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "lastActiveAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "phone",
+        "bio",
+        "photoUrl",
+        "role",
+        "isVerified",
+        "verifiedCode",
+        "status",
+        "totalOpens",
+        "createdAt",
+        "updatedAt",
+        "lastActiveAt"
+      ]
+    },
+    "VerificationCode": {
+      "title": "VerificationCode",
+      "description": "Admin-managed verification code required for member entry.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[A-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "active": { "type": "boolean" },
+        "maxUses": { "type": "integer" },
+        "usedCount": { "type": "integer" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "label", "active", "maxUses", "usedCount", "createdBy", "createdAt", "updatedAt"]
+    },
+    "AppCard": {
+      "title": "AppCard",
+      "description": "Play Store-style digital product and parenting application card with live stats.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "developer": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "shortDescription": { "type": "string", "minLength": 1, "maxLength": 220 },
+        "fullDescription": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "features": { "type": "array" },
+        "url": { "type": "string", "minLength": 8, "maxLength": 500, "pattern": "^https?://.+" },
+        "iconName": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "pastelTheme": {
+          "type": "string",
+          "enum": [
+            "sky", "ocean", "aqua", "mint", "emerald", "pistachio", "lime", "lemon",
+            "butter", "mango", "tangerine", "peach", "coral", "rose", "berry",
+            "blush", "orchid", "lavender", "periwinkle", "cobalt",
+            "pastelBabyBlue", "pastelMintCream", "pastelSage", "pastelVanilla",
+            "pastelApricot", "pastelSakura", "pastelLilac", "pastelCloud",
+            "pastelSand", "pastelPowderRose"
+          ]
+        },
+        "accessType": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "accessNote": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "version": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "active": { "type": "boolean" },
+        "openCount": { "type": "integer" },
+        "uniqueUsersCount": { "type": "integer" },
+        "ratingAvg": { "type": "number" },
+        "reviewCount": { "type": "integer" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "developer",
+        "category",
+        "shortDescription",
+        "fullDescription",
+        "features",
+        "url",
+        "iconName",
+        "pastelTheme",
+        "accessType",
+        "accessNote",
+        "version",
+        "active",
+        "openCount",
+        "uniqueUsersCount",
+        "ratingAvg",
+        "reviewCount",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppUserStat": {
+      "title": "AppUserStat",
+      "description": "Tracks how many times a specific user opened a specific app.",
+      "type": "object",
+      "properties": {
+        "appId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appTitle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "userEmail": { "type": "string", "minLength": 0, "maxLength": 150 },
+        "openCount": { "type": "integer" },
+        "firstOpenedAt": { "type": "string", "format": "date-time" },
+        "lastOpenedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appId", "appTitle", "userId", "userName", "userEmail", "openCount", "firstOpenedAt", "lastOpenedAt"]
+    },
+    "AppReview": {
+      "title": "AppReview",
+      "description": "User rating and review for an app in the catalog.",
+      "type": "object",
+      "properties": {
+        "appId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appId", "userId", "userName", "rating", "comment", "createdAt"]
+    },
+    "AccessLog": {
+      "title": "AccessLog",
+      "description": "Immutable real-time access log recording who opened which app and when.",
+      "type": "object",
+      "properties": {
+        "appId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "appTitle": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "appCategory": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "userEmail": { "type": "string", "minLength": 0, "maxLength": 150 },
+        "verifiedCode": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "openedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appId", "appTitle", "appCategory", "userId", "userName", "userEmail", "verifiedCode", "openedAt"]
+    },
+    "NavMenuItem": {
+      "title": "NavMenuItem",
+      "description": "Admin-managed colorful navigation hub tile displayed before the app catalog.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "subtitle": { "type": "string", "minLength": 0, "maxLength": 140 },
+        "iconName": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "pastelTheme": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "actionType": { "type": "string", "enum": ["modal", "url", "catalog"] },
+        "url": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "modalTitle": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "modalBody": { "type": "string", "minLength": 0, "maxLength": 2000 },
+        "actionLabel": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "order": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "subtitle",
+        "iconName",
+        "pastelTheme",
+        "actionType",
+        "url",
+        "modalTitle",
+        "modalBody",
+        "actionLabel",
+        "order",
+        "active",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/portalSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/PortalSettings" },
+      "description": "Singleton portal configuration and admin profile settings (doc ID: main)."
+    },
+    "/adminConfig/{configId}": {
+      "schema": { "$ref": "#/entities/AdminConfig" },
+      "description": "Protected admin access code document (doc ID: access)."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Delegated admin registry."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles containing PII, verification status, and total open count."
+    },
+    "/verificationCodes/{codeId}": {
+      "schema": { "$ref": "#/entities/VerificationCode" },
+      "description": "Admin-managed verification codes keyed by uppercase code string."
+    },
+    "/apps/{appId}": {
+      "schema": { "$ref": "#/entities/AppCard" },
+      "description": "Play Store-style application catalog entries and real-time stats."
+    },
+    "/apps/{appId}/userStats/{userId}": {
+      "schema": { "$ref": "#/entities/AppUserStat" },
+      "description": "Per-user open count for an application."
+    },
+    "/apps/{appId}/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/AppReview" },
+      "description": "User ratings and reviews for an application."
+    },
+    "/accessLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AccessLog" },
+      "description": "Immutable log of every app open event with timestamp and user metadata."
+    },
+    "/navMenus/{menuId}": {
+      "schema": { "$ref": "#/entities/NavMenuItem" },
+      "description": "Admin-managed Navigation Hub menu cards."
+    }
+  }
+}

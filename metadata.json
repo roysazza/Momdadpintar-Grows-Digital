@@ -1,0 +1,6 @@
+{
+  "name": "MomDadPintar Grows Digital",
+  "description": "Portal digital tumbuh kembang anak dan produk digital cuan untuk orang tua & ibu rumah tangga dengan katalog bergaya Play Store, verifikasi kode akses, statistik real-time, dan dashboard admin.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

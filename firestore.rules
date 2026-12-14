@@ -1,0 +1,531 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== PRIMITIVES ====================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isMemberSessionId(id) {
+      return id is string && id.size() >= 12 && id.size() <= 128 && id.matches('^mem_[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdminSessionId(id) {
+      return id is string && id.size() >= 12 && id.size() <= 128 && id.matches('^adm_[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCodeId(codeId) {
+      return codeId is string && codeId.size() >= 3 && codeId.size() <= 32 && codeId.matches('^[A-Z0-9_\\-]+$');
+    }
+
+    function isAdminDoc(uid) {
+      return isValidId(uid) && exists(/databases/$(database)/documents/admins/$(uid));
+    }
+
+    function isValidActiveUserDoc(uid) {
+      return isValidId(uid) &&
+        exists(/databases/$(database)/documents/users/$(uid)) &&
+        get(/databases/$(database)/documents/users/$(uid)).data.isVerified == true &&
+        get(/databases/$(database)/documents/users/$(uid)).data.status == 'active';
+    }
+
+    function matchesAdminCode(code) {
+      return isValidCodeId(code) && (
+        (
+          exists(/databases/$(database)/documents/adminConfig/access) &&
+          get(/databases/$(database)/documents/adminConfig/access).data.adminCode == code
+        ) || (
+          !exists(/databases/$(database)/documents/adminConfig/access) &&
+          code == 'AZZA123'
+        )
+      );
+    }
+
+    function isCodeActiveAndAvailable(codeId) {
+      return isValidCodeId(codeId) &&
+        exists(/databases/$(database)/documents/verificationCodes/$(codeId)) &&
+        get(/databases/$(database)/documents/verificationCodes/$(codeId)).data.active == true &&
+        (
+          get(/databases/$(database)/documents/verificationCodes/$(codeId)).data.maxUses == 0 ||
+          get(/databases/$(database)/documents/verificationCodes/$(codeId)).data.usedCount < get(/databases/$(database)/documents/verificationCodes/$(codeId)).data.maxUses
+        );
+    }
+
+    // ==================== VALIDATION BLUEPRINTS ====================
+    function isValidAdminConfig(data) {
+      return data.keys().hasAll(['adminCode', 'updatedBy', 'updatedAt']) &&
+      data.keys().hasOnly(['adminCode', 'updatedBy', 'updatedAt']) &&
+      isValidCodeId(data.adminCode) &&
+      isValidId(data.updatedBy) &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPortalSettings(data) {
+      return data.keys().hasAll([
+        'brandName', 'tagline', 'creatorCredit', 'welcomeGreeting',
+        'adminName', 'adminBio', 'whatsappUrl', 'communityUrl',
+        'elearningUrl', 'coverAssetsUrl', 'affiliateUrl', 'liveGuideUrl',
+        'storeTemplateUrl', 'seeded', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'brandName', 'tagline', 'creatorCredit', 'welcomeGreeting',
+        'adminName', 'adminBio', 'whatsappUrl', 'communityUrl',
+        'elearningUrl', 'coverAssetsUrl', 'affiliateUrl', 'liveGuideUrl',
+        'storeTemplateUrl', 'customCategories', 'customAccessTypes',
+        'seeded', 'updatedAt'
+      ]) &&
+      data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 100 &&
+      data.tagline is string && data.tagline.size() >= 1 && data.tagline.size() <= 200 &&
+      data.creatorCredit is string && data.creatorCredit.size() >= 1 && data.creatorCredit.size() <= 100 &&
+      data.welcomeGreeting is string && data.welcomeGreeting.size() >= 1 && data.welcomeGreeting.size() <= 160 &&
+      data.adminName is string && data.adminName.size() >= 1 && data.adminName.size() <= 80 &&
+      data.adminBio is string && data.adminBio.size() <= 400 &&
+      data.whatsappUrl is string && data.whatsappUrl.size() <= 300 &&
+      data.communityUrl is string && data.communityUrl.size() <= 300 &&
+      data.elearningUrl is string && data.elearningUrl.size() <= 300 &&
+      data.coverAssetsUrl is string && data.coverAssetsUrl.size() <= 300 &&
+      data.affiliateUrl is string && data.affiliateUrl.size() <= 300 &&
+      data.liveGuideUrl is string && data.liveGuideUrl.size() <= 300 &&
+      data.storeTemplateUrl is string && data.storeTemplateUrl.size() <= 300 &&
+      (
+        !('customCategories' in data) ||
+        (
+          data.customCategories is list &&
+          data.customCategories.size() <= 30 &&
+          (data.customCategories.size() == 0 || (data.customCategories[0] is string && data.customCategories[0].size() <= 60))
+        )
+      ) &&
+      (
+        !('customAccessTypes' in data) ||
+        (
+          data.customAccessTypes is list &&
+          data.customAccessTypes.size() <= 20 &&
+          (data.customAccessTypes.size() == 0 || (data.customAccessTypes[0] is string && data.customAccessTypes[0].size() <= 40))
+        )
+      ) &&
+      data.seeded is bool &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['email', 'displayName', 'addedBy', 'accessCode', 'createdAt']) &&
+      data.keys().hasOnly(['email', 'displayName', 'addedBy', 'accessCode', 'createdAt']) &&
+      data.email is string && data.email.size() <= 150 &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+      data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 128 &&
+      isValidCodeId(data.accessCode) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'email', 'phone', 'bio', 'photoUrl',
+        'role', 'isVerified', 'verifiedCode', 'status', 'totalOpens',
+        'createdAt', 'updatedAt', 'lastActiveAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'displayName', 'email', 'phone', 'bio', 'photoUrl',
+        'role', 'isVerified', 'verifiedCode', 'status', 'totalOpens',
+        'createdAt', 'updatedAt', 'lastActiveAt'
+      ]) &&
+      data.uid is string && data.uid == userId && isValidId(data.uid) &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+      data.email is string && data.email.size() <= 150 &&
+      data.phone is string && data.phone.size() <= 30 &&
+      data.bio is string && data.bio.size() <= 300 &&
+      data.photoUrl is string && data.photoUrl.size() <= 500 &&
+      data.role is string && (data.role == 'user' || data.role == 'admin') &&
+      data.isVerified is bool &&
+      data.verifiedCode is string && data.verifiedCode.size() <= 32 &&
+      data.status is string && (data.status == 'active' || data.status == 'suspended') &&
+      data.totalOpens is int && data.totalOpens >= 0 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp &&
+      data.lastActiveAt is timestamp;
+    }
+
+    function isValidVerificationCode(data, codeId) {
+      return data.keys().hasAll([
+        'code', 'label', 'active', 'maxUses', 'usedCount',
+        'createdBy', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'code', 'label', 'active', 'maxUses', 'usedCount',
+        'createdBy', 'createdAt', 'updatedAt'
+      ]) &&
+      data.code is string && data.code == codeId && isValidCodeId(data.code) &&
+      data.label is string && data.label.size() >= 1 && data.label.size() <= 100 &&
+      data.active is bool &&
+      data.maxUses is int && data.maxUses >= 0 && data.maxUses <= 100000 &&
+      data.usedCount is int && data.usedCount >= 0 &&
+      data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAppCategory(cat) {
+      return cat is string && cat.size() >= 1 && cat.size() <= 60;
+    }
+
+    function isValidPastelTheme(theme) {
+      return theme in [
+        'sky', 'ocean', 'aqua', 'mint', 'emerald', 'pistachio', 'lime', 'lemon',
+        'butter', 'mango', 'tangerine', 'peach', 'coral', 'rose', 'berry',
+        'blush', 'orchid', 'lavender', 'periwinkle', 'cobalt',
+        'pastelBabyBlue', 'pastelMintCream', 'pastelSage', 'pastelVanilla',
+        'pastelApricot', 'pastelSakura', 'pastelLilac', 'pastelCloud',
+        'pastelSand', 'pastelPowderRose'
+      ];
+    }
+
+    function isValidAppCard(data) {
+      return data.keys().hasAll([
+        'title', 'developer', 'category', 'shortDescription', 'fullDescription',
+        'features', 'url', 'iconName', 'pastelTheme', 'accessType', 'accessNote',
+        'version', 'active', 'openCount', 'uniqueUsersCount', 'ratingAvg',
+        'reviewCount', 'createdBy', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'developer', 'category', 'shortDescription', 'fullDescription',
+        'features', 'url', 'iconName', 'pastelTheme', 'accessType', 'accessNote',
+        'version', 'active', 'openCount', 'uniqueUsersCount', 'ratingAvg',
+        'reviewCount', 'createdBy', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+      data.developer is string && data.developer.size() >= 1 && data.developer.size() <= 80 &&
+      isValidAppCategory(data.category) &&
+      data.shortDescription is string && data.shortDescription.size() >= 1 && data.shortDescription.size() <= 220 &&
+      data.fullDescription is string && data.fullDescription.size() >= 1 && data.fullDescription.size() <= 2000 &&
+      data.features is list && data.features.size() <= 10 &&
+      (data.features.size() == 0 || (data.features[0] is string && data.features[0].size() <= 160)) &&
+      data.url is string && data.url.size() >= 8 && data.url.size() <= 500 && data.url.matches('^https?://.+') &&
+      data.iconName is string && data.iconName.size() >= 1 && data.iconName.size() <= 300 &&
+      data.pastelTheme is string && isValidPastelTheme(data.pastelTheme) &&
+      data.accessType is string && data.accessType.size() >= 1 && data.accessType.size() <= 40 &&
+      data.accessNote is string && data.accessNote.size() >= 1 && data.accessNote.size() <= 60 &&
+      data.version is string && data.version.size() >= 1 && data.version.size() <= 20 &&
+      data.active is bool &&
+      data.openCount is int && data.openCount >= 0 &&
+      data.uniqueUsersCount is int && data.uniqueUsersCount >= 0 &&
+      data.ratingAvg is number && data.ratingAvg >= 0 && data.ratingAvg <= 5 &&
+      data.reviewCount is int && data.reviewCount >= 0 &&
+      data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAppUserStat(data, appId, userId) {
+      return data.keys().hasAll([
+        'appId', 'appTitle', 'userId', 'userName', 'userEmail',
+        'openCount', 'firstOpenedAt', 'lastOpenedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'appId', 'appTitle', 'userId', 'userName', 'userEmail',
+        'openCount', 'firstOpenedAt', 'lastOpenedAt'
+      ]) &&
+      data.appId is string && data.appId == appId && isValidId(data.appId) &&
+      data.appTitle is string && data.appTitle.size() >= 1 && data.appTitle.size() <= 100 &&
+      data.userId is string && data.userId == userId && isValidId(data.userId) &&
+      data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100 &&
+      data.userEmail is string && data.userEmail.size() <= 150 &&
+      data.openCount is int && data.openCount >= 1 &&
+      data.firstOpenedAt is timestamp &&
+      data.lastOpenedAt is timestamp;
+    }
+
+    function isValidAppReview(data, appId, reviewId) {
+      return data.keys().hasAll(['appId', 'userId', 'userName', 'rating', 'comment', 'createdAt']) &&
+      data.keys().hasOnly(['appId', 'userId', 'userName', 'rating', 'comment', 'createdAt']) &&
+      data.appId is string && data.appId == appId && isValidId(data.appId) &&
+      data.userId is string && data.userId == reviewId && isValidId(data.userId) &&
+      data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100 &&
+      data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+      data.comment is string && data.comment.size() >= 1 && data.comment.size() <= 500 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidAccessLog(data) {
+      return data.keys().hasAll([
+        'appId', 'appTitle', 'appCategory', 'userId', 'userName',
+        'userEmail', 'verifiedCode', 'openedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'appId', 'appTitle', 'appCategory', 'userId', 'userName',
+        'userEmail', 'verifiedCode', 'openedAt'
+      ]) &&
+      data.appId is string && isValidId(data.appId) &&
+      data.appTitle is string && data.appTitle.size() >= 1 && data.appTitle.size() <= 100 &&
+      data.appCategory is string && isValidAppCategory(data.appCategory) &&
+      data.userId is string && isValidId(data.userId) &&
+      data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100 &&
+      data.userEmail is string && data.userEmail.size() <= 150 &&
+      data.verifiedCode is string && data.verifiedCode.size() <= 32 &&
+      data.openedAt is timestamp;
+    }
+
+    function isValidNavMenuItem(data) {
+      return data.keys().hasAll([
+        'title', 'subtitle', 'iconName', 'pastelTheme', 'actionType',
+        'url', 'modalTitle', 'modalBody', 'actionLabel', 'order',
+        'active', 'createdBy', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'title', 'subtitle', 'iconName', 'pastelTheme', 'actionType',
+        'url', 'modalTitle', 'modalBody', 'actionLabel', 'order',
+        'active', 'createdBy', 'createdAt', 'updatedAt'
+      ]) &&
+      data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+      data.subtitle is string && data.subtitle.size() <= 140 &&
+      data.iconName is string && data.iconName.size() >= 1 && data.iconName.size() <= 300 &&
+      data.pastelTheme is string && isValidPastelTheme(data.pastelTheme) &&
+      data.actionType is string && (data.actionType == 'modal' || data.actionType == 'url' || data.actionType == 'catalog') &&
+      data.url is string && data.url.size() <= 500 &&
+      data.modalTitle is string && data.modalTitle.size() <= 120 &&
+      data.modalBody is string && data.modalBody.size() <= 2000 &&
+      data.actionLabel is string && data.actionLabel.size() <= 60 &&
+      data.order is int && data.order >= 0 && data.order <= 999 &&
+      data.active is bool &&
+      data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // ==================== ADMIN ACCESS CONFIG ====================
+    match /adminConfig/{configId} {
+      allow get: if configId == 'access';
+      allow list: if false;
+      allow create, update: if configId == 'access' &&
+        isValidAdminConfig(incoming()) &&
+        incoming().updatedAt == request.time &&
+        isAdminDoc(incoming().updatedBy);
+      allow delete: if false;
+    }
+
+    // ==================== PORTAL SETTINGS ====================
+    match /portalSettings/{settingId} {
+      allow get: if settingId == 'main';
+      allow list: if false;
+      allow create, update: if settingId == 'main' &&
+        isValidPortalSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // ==================== ADMINS ====================
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid);
+      allow list: if false;
+      allow create: if isValidId(adminUid) &&
+        isValidAdminRecord(incoming()) &&
+        incoming().createdAt == request.time &&
+        matchesAdminCode(incoming().accessCode);
+      allow update: if false;
+      allow delete: if isValidId(adminUid);
+    }
+
+    // ==================== USERS (CODE-VERIFIED MEMBERS & ADMIN) ====================
+    match /users/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if request.query.limit <= 200;
+
+      allow create: if isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().lastActiveAt == request.time &&
+        incoming().totalOpens == 0 && (
+          (isAdminSessionId(userId) && isAdminDoc(userId) && incoming().role == 'admin') ||
+          (
+            isMemberSessionId(userId) &&
+            incoming().role == 'user' &&
+            incoming().status == 'active' &&
+            incoming().isVerified == true &&
+            isCodeActiveAndAvailable(incoming().verifiedCode)
+          )
+        );
+
+      allow update: if isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Profile edits, open counter increment, or admin user management
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'bio', 'photoUrl', 'updatedAt', 'lastActiveAt']) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['totalOpens', 'updatedAt', 'lastActiveAt']) &&
+            incoming().totalOpens == existing().totalOpens + 1
+          ) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'status', 'isVerified', 'role', 'verifiedCode', 'updatedAt', 'lastActiveAt'])
+        );
+
+      allow delete: if isValidId(userId);
+    }
+
+    // ==================== VERIFICATION CODES ====================
+    match /verificationCodes/{codeId} {
+      allow get: if isValidCodeId(codeId);
+      allow list: if request.query.limit <= 100;
+
+      allow create: if isValidCodeId(codeId) &&
+        isValidVerificationCode(incoming(), codeId) &&
+        isAdminDoc(incoming().createdBy) &&
+        incoming().usedCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidCodeId(codeId) &&
+        isValidVerificationCode(incoming(), codeId) &&
+        incoming().code == existing().code &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action 1: Consume code (+1 usedCount)
+          (
+            existing().active == true &&
+            (existing().maxUses == 0 || existing().usedCount < existing().maxUses) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['usedCount', 'updatedAt']) &&
+            incoming().usedCount == existing().usedCount + 1
+          ) ||
+          // Action 2: Admin toggle active / edit label / maxUses
+          incoming().diff(existing()).affectedKeys().hasOnly(['active', 'label', 'maxUses', 'updatedAt'])
+        );
+
+      allow delete: if isValidCodeId(codeId);
+    }
+
+    // ==================== APPS CATALOG ====================
+    match /apps/{appId} {
+      allow get: if isValidId(appId);
+      allow list: if request.query.limit <= 100;
+
+      allow create: if isValidId(appId) &&
+        isValidAppCard(incoming()) &&
+        isAdminDoc(incoming().createdBy) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(appId) &&
+        isValidAppCard(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Action 1: Record an app open
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['openCount', 'uniqueUsersCount', 'updatedAt']) &&
+            incoming().openCount == existing().openCount + 1 &&
+            (incoming().uniqueUsersCount == existing().uniqueUsersCount || incoming().uniqueUsersCount == existing().uniqueUsersCount + 1)
+          ) ||
+          // Action 2: Update review aggregate
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['ratingAvg', 'reviewCount', 'updatedAt']) &&
+            incoming().reviewCount == existing().reviewCount + 1
+          ) ||
+          // Action 3: Admin edit app card fields
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'developer', 'category', 'shortDescription', 'fullDescription',
+            'features', 'url', 'iconName', 'pastelTheme', 'accessType', 'accessNote',
+            'version', 'active', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(appId);
+
+      // ==================== PER-APP USER STATS ====================
+      match /userStats/{userId} {
+        allow get: if isValidId(appId) && isValidId(userId);
+        allow list: if false;
+
+        allow create: if isValidId(appId) &&
+          isValidId(userId) &&
+          isValidAppUserStat(incoming(), appId, userId) &&
+          incoming().openCount == 1 &&
+          incoming().firstOpenedAt == request.time &&
+          incoming().lastOpenedAt == request.time &&
+          exists(/databases/$(database)/documents/apps/$(appId)) &&
+          isValidActiveUserDoc(userId);
+
+        allow update: if isValidId(appId) &&
+          isValidId(userId) &&
+          isValidAppUserStat(incoming(), appId, userId) &&
+          incoming().firstOpenedAt == existing().firstOpenedAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['openCount', 'lastOpenedAt', 'appTitle', 'userName']) &&
+          incoming().openCount == existing().openCount + 1 &&
+          incoming().lastOpenedAt == request.time &&
+          exists(/databases/$(database)/documents/apps/$(appId)) &&
+          isValidActiveUserDoc(userId);
+
+        allow delete: if isValidId(appId) && isValidId(userId);
+      }
+
+      // ==================== PER-APP REVIEWS ====================
+      match /reviews/{reviewId} {
+        allow get: if isValidId(appId) && isValidId(reviewId);
+        allow list: if isValidId(appId) && request.query.limit <= 50 && resource.data.appId == appId;
+
+        allow create: if isValidId(appId) &&
+          isValidId(reviewId) &&
+          isValidAppReview(incoming(), appId, reviewId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/apps/$(appId)) &&
+          isValidActiveUserDoc(reviewId);
+
+        allow update: if false;
+        allow delete: if isValidId(appId) && isValidId(reviewId);
+      }
+    }
+
+    // ==================== ACCESS LOGS ====================
+    match /accessLogs/{logId} {
+      allow get: if isValidId(logId);
+      allow list: if request.query.limit <= 200;
+
+      allow create: if isValidId(logId) &&
+        isValidAccessLog(incoming()) &&
+        incoming().openedAt == request.time &&
+        exists(/databases/$(database)/documents/apps/$(incoming().appId)) &&
+        isValidActiveUserDoc(incoming().userId);
+
+      allow update: if false;
+      allow delete: if isValidId(logId);
+    }
+
+    // ==================== NAVIGATION HUB MENUS ====================
+    match /navMenus/{menuId} {
+      allow get: if isValidId(menuId);
+      allow list: if request.query.limit <= 100;
+
+      allow create: if isValidId(menuId) &&
+        isValidNavMenuItem(incoming()) &&
+        isAdminDoc(incoming().createdBy) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(menuId) &&
+        isValidNavMenuItem(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'subtitle', 'iconName', 'pastelTheme', 'actionType',
+          'url', 'modalTitle', 'modalBody', 'actionLabel', 'order',
+          'active', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(menuId);
+    }
+  }
+}
